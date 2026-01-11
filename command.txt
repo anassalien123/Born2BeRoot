@@ -1,0 +1,190 @@
+1️⃣ Remove a package (keep config files)
+sudo apt remove package_name
+5️⃣ Check if a package is still installed
+dpkg -l | grep package_name
+6️⃣ List all installed packages
+apt list --installed
+======================================================================================================
+# ARCH
+1️⃣ Architecture
+uname -a ==> Linux debian 6.1.0-13-amd64 x86_64 GNU/Linux
+======================================================================================================
+# CPU PHYSICAL && # CPU VIRTUAL
+2️⃣ CPU physical
+grep "physical id" /proc/cpuinfo | sort | uniq | wc -l
+3️⃣ CPU virtual (vCPU / threads)
+grep "processor" /proc/cpuinfo | wc -l
+[4] number logical CPUs (threads)
+nproc
+2️⃣ The accurate method (real cores)
+lscpu
+3️⃣ of /proc/cpuinfo
+grep "cpu cores" /proc/cpuinfo | uniq
+[4] wc = word count
+wc -l
+CPU INFO ;
+[------------------------------]
+| Physical CPU = hardware      |
+| Core = processing unit       |
+| Thread = execution path      |
+| vCPU = virtual thread        |
+| Hypervisor = CPU time manager|
+[------------------------------]
++-------------------------------------+
+|         Physical CPU (CPU 0)        |
+|                                     |
+|   +-----------+   +-----------+     |
+|   |   Core 0  |   |   Core 1  |     |
+|   |           |   |           |     |
+|   | +-------+ |   | +-------+ |     |
+|   | |Thread0| |   | |Thread2| |     |
+|   | |Thread1| |   | |Thread3| |     |
+|   | +-------+ |   | +-------+ |     |
+|   +-----------+   +-----------+     |
+|                                     |
++-------------------------------------+
+Host CPU (physical) ↑
+
+       Hypervisor divides cores into vCPUs
+       ┌─────────────┐
+       │ Virtual Machine │
+       │ +---------+    │
+       │ |  vCPU0  |    │  ← maps to Core0/Thread0
+       │ |  vCPU1  |    │  ← maps to Core0/Thread1
+       │ |  vCPU2  |    │  ← maps to Core1/Thread2
+       │ |  vCPU3  |    │  ← maps to Core1/Thread3
+       │ +---------+    │
+       └─────────────┘
+=====================================================================================================
+# RAM       
+🧠 What does free-mega do?
+--> free --mega
+exmaple :
+              total        used        free      shared  buff/cache   available
+Mem:           7977        2314        3450         210        2212        5200
+Swap:          2047           0        2047
+
+1️⃣ RAM TOTAL   
+free --mega | awk '$1 == "Mem:" {print $2}'       
+2️⃣ RAM USED
+free --mega | awk '$1 == "Mem:" {print $3}'
+3️⃣ RAM PERCENT
+free --mega | awk '$1 == "Mem:" {printf("%.2f"), $3/$2*100}'
+1️⃣ free
+🔹 It displays memory information (RAM and Swap).
+2️⃣ --mega
+🔹 It gives values ​​in MB instead of KB.
+3️⃣ |
+🔹 This pipe 👉 means: take the output of free --mega and insert it as input for the next command.
+4️⃣ awk
+    ❌ No awk (long and complicated)
+	free --mega | grep Mem: | tr -s ' ' | cut -d' ' -f2
+    ✅ By awk (short and clear)
+	free --mega | awk '$1=="Mem:" {print $2}'
+🔹 awk is a tool for processing text line by line. awk is a text-processing tool that works line by
+ line and allows selecting and printing specific fields.
+5️⃣ $1 == "Mem:"
+🔹 $1 = First column of the line 🔹 "Mem:" = RAM line only
+6️⃣ {print $2}
+🔹 $2 = Column 2 🔹 Column 2, Mem = total RAM
+free --mega | awk '$1 == "Mem:" {print "total"; print $2}'
+free --mega | awk '$1 == "Mem:" {print "total", $2}'
+
+🧠 Quick Summary
+[--------------------------------------]
+| free --mega → Displays RAM in MB     |
+| | → Passes the result                |
+| awk → Processes the text             |
+| $1 == "Mem:" → Selects the RAM line  |
+| print $2 → Prints total              |
+[--------------------------------------]
+
+======================================================================================================       
+# DISK
+==> df -m | grep "/dev/" | grep -v "/boot" | awk '{disk_t += $2} END {printf ("%.1fGb\n"), disk_t/
+1024}'
+
+1️⃣ df -m
+🔹 df = disk free🔹 -m = output in MB
+
+2️⃣ grep "/dev/"
+🔹 It only accepts genuine discs ❌ It doesn't accept tmpfs, udev…
+[---------------------------------------]
+| /dev/      → device files             |
+| /dev/sd*   → real HDD/SSD partitions  |
+| loop/tmpfs → virtual devices          |
+| special    → interface only           |
+[---------------------------------------]
+
+3️⃣ grep -v "/boot"
+[------------------------------------------------------------------]
+| grep -v "/boot"  → exclude the /boot partition from calculations |
+| /boot            → contains only boot files, not real storage    |
+[------------------------------------------------------------------]
+🔹 -v = inverse 👉 Deletes the /boot line
+
+4️⃣ awk '{disk_t += $2} END {...}'
+🔹 {disk_t += $2} $2 = Second column = Total disk in MB disk_t = variable inside awk that sums the total of all disks ==> [  awk '{disk_t += $2} END {print disk_t}'  ]
+[-----------------------------------------------]
+| $2 → total disk on each line                  |
+| disk_t → variable to sum the total            |
+| += → add the current value with the new value |
+| {} → action on each line                      |
+[-----------------------------------------------]
+🔹 END { ... } This block will only be executed after you have finished reading all the lines.
+[-----------------------------------------------]
+| { ... } → For each line                       |
+| END { ... } → Once after completing all lines |
+[-----------------------------------------------]
+
+5️⃣ printf ("%.1fGb\n"), disk_t/1024
+🔹 disk_t Total MB /1024 → Convert from MB to GB "%.1f" → One digit after the decimal point
+
+🔥 Quick Summary
+[------------------------------------]
+| df -m → disk info in MB            |
+| grep /dev → Change physical disks  |
+| grep -v /boot → Disable /boot      |
+| awk += → Add volume                |
+| END → Calculate final              |
+| /1024 → Convert to GB              |
+[------------------------------------]
+===> disk_use=$(df -m | grep "/dev/" | grep -v "/boot" | awk '{disk_u += $3} END {print disk_u}')
+===> disk_percent=$(df -m | grep "/dev/" | grep -v "/boot" | awk '{disk_u += $3} {disk_t+= $2} END
+{printf("%d"), disk_u/disk_t*100}')
+======================================================================================================
+# CPU LOAD
+====> vmstat 1 2 | tail -1 | awk '{printf $15}'
+1️⃣ vmstat 1 2
+   What is VMstat? It outputs system statistics: RAM | Swap | I/O | CPU
+What does 1 2 mean?
+   vmstat <delay> <count>
+   1 → Every 1 second 2 → Two times
+   
+2️⃣ | tail -1
+    | → pipe (We send output to another command) tail -1 → Pocket the last line only
+
+3️⃣ awk '{printf $15}'
+    What does awk do here? awk works on each row, $15 = column 15  [ $15 = id = CPU idle % ]
+
+
+
+
+
+
+
+
+
+
+       
+       
+      
+       
+       
+       
+       
+       
+       
+       
+       
+       
